@@ -1,5 +1,18 @@
 <template>
   <div class="camera-container" ref="containerRef">
+    <!-- Controles superiores -->
+    <div class="top-controls">
+      <button class="icon-btn" @click="toggleSettings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Panel de Configuración -->
+    <SettingsPanel :is-open="isSettingsOpen" @close="isSettingsOpen = false" />
+
     <!-- Feed de la cámara en fullscreen -->
     <video
       ref="videoRef"
@@ -44,12 +57,19 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
+import SettingsPanel from '../components/common/SettingsPanel.vue';
 
 // ── Refs ──
 const videoRef = ref(null);
 const containerRef = ref(null);
 const state = ref('initializing'); // 'initializing' | 'streaming' | 'error' | 'denied'
 const errorMessage = ref('');
+const isSettingsOpen = ref(false);
+
+function toggleSettings() {
+  isSettingsOpen.value = !isSettingsOpen.value;
+}
+
 const devices = ref([]);
 const selectedDeviceId = ref('');
 let mediaStream = null;
@@ -64,10 +84,9 @@ async function loadDevices() {
     const allDevices = await navigator.mediaDevices.enumerateDevices();
     devices.value = allDevices.filter(d => d.kind === 'videoinput');
     
-    // Auto-seleccionar DroidCam si existe, o la primera cámara disponible
+    // Auto-seleccionar la primera cámara disponible
     if (devices.value.length > 0 && !selectedDeviceId.value) {
-      const droidCam = devices.value.find(d => d.label.toLowerCase().includes('droidcam'));
-      selectedDeviceId.value = droidCam ? droidCam.deviceId : devices.value[0].deviceId;
+      selectedDeviceId.value = devices.value[0].deviceId;
     }
   } catch (err) {
     console.warn("No se pudieron cargar los dispositivos:", err);
@@ -162,6 +181,42 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* ── Top Controls ── */
+.top-controls {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  gap: 12px;
+  z-index: 40;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(22, 22, 30, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
+}
+
+.icon-btn:active {
+  transform: translateY(0) scale(0.95);
 }
 
 /* ── Overlay ── */
