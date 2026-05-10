@@ -1,0 +1,247 @@
+Arquitectura y Estrategia de Implementación para Humanos Digitales Volumétricos en Tiempo Real: Un Enfoque en Gaussian Splatting y Orquestación de Alto Rendimiento
+La convergencia de la inteligencia artificial generativa y la comunicación en tiempo real ha catalizado un cambio de paradigma en la interacción digital, evolucionando desde el intercambio de datos asíncronos hacia una presencia persistente, emotiva y sincrónica.1 En este contexto, el desarrollo de avatares digitales capaces de realizar un intercambio de identidad (human-swap) en vivo exige una infraestructura que trascienda las limitaciones de la síntesis de video basada en difusión, la cual, aunque estéticamente notable, suele ser prohibitiva en términos de latencia y consistencia temporal para aplicaciones de larga duración.2 La arquitectura propuesta se fundamenta en el 3D Gaussian Splatting (3DGS) como motor de renderizado primario, delegando la orquestación a un stack híbrido de alto rendimiento compuesto por Rust, Mojo, Python y Tauri v2.2
+Fundamentos del Renderizado Diferenciable y Gaussian Splatting
+El núcleo del sistema propuesto se aleja de la representación volumétrica implícita de los Campos de Radiancia Neuronal (NeRF) para adoptar el 3D Gaussian Splatting (3DGS), una técnica de rasterización diferenciable que permite alcanzar velocidades de renderizado superiores a los 100 FPS en hardware de consumo.2 A diferencia de los NeRF, que requieren múltiples evaluaciones de un Perceptrón Multicapa (MLP) por cada píxel, el 3DGS representa las escenas mediante millones de distribuciones gaussianas tridimensionales definidas por su posición , una matriz de covarianza , opacidad  y color representado a través de armónicos esféricos .5
+La eficiencia de esta técnica radica en su naturaleza explícita y su capacidad de procesamiento paralelo masivo. El proceso de renderizado utiliza una rasterización basada en teselas (tiles) de  píxeles, donde las gaussianas se ordenan por profundidad mediante un algoritmo Radix acelerado por GPU.4 Esta estructura permite que el sistema maneje nubes de puntos densas de forma eficiente, optimizando el uso de la memoria de video (VRAM) mediante implementaciones como gsplat, que reduce el consumo de memoria hasta en un 400% comparado con la implementación original.2
+Comparativa Técnica de Representaciones Digitales
+
+Característica
+3D Gaussian Splatting (3DGS)
+Neural Radiance Fields (NeRF)
+Mallas Poligonales (Tradicional)
+Tipo de Representación
+Explícita (Nube de Puntos)
+Implícita (Red Neuronal)
+Explícita (Vértices/Caras)
+Velocidad de Inferencia
+>100 FPS (RTX 3090) 8
+1-30 FPS (Dependiente de MLP)
+>200 FPS (Rasterización)
+Fidelidad Visual
+Fotorealista 4
+Alta (pero con ruido/aliasing)
+Limitada por resolución de malla
+Costo de Memoria
+500 MB - 1.5 GB por escena 4
+10 MB - 50 MB (Modelos compactos)
+Variable (Texturas intensivas)
+Interactividad
+Alta (Modificable en tiempo real)
+Baja (Requiere re-entrenamiento)
+Nativa (Vía Shaders)
+
+La capacidad de 3DGS para capturar detalles finos como reflejos y geometrías complejas lo posiciona como la herramienta ideal para avatares humanos. Sin embargo, para un intercambio de personajes en vivo, es imperativo que estas nubes de puntos sean animables. Aquí es donde intervienen frameworks como SplattingAvatar y GaussianAvatar, que vinculan las gaussianas a una estructura de control paramétrica, generalmente el modelo SMPL-X.2
+Avatares Animables y Fidelidad Expresiva
+Para lograr un human-swap realista, el avatar debe replicar no solo el movimiento corporal, sino también las micro-expresiones faciales que transmiten autenticidad emocional. SplattingAvatar propone una representación híbrida donde las gaussianas se incrustan en una malla de control triangular, actuando como superficies de Phong.8 Esta técnica desacopla el movimiento de baja frecuencia (gestionado por la malla) de la apariencia de alta frecuencia (gestionada por las gaussianas), permitiendo que el avatar sea compatible con técnicas de animación estándar como el rigging esquelético y los blendshapes.8
+El Rol de DEGAS en la Expresividad Facial
+A pesar de los avances en modelos paramétricos como SMPL-X o FLAME, estas mallas suelen carecer de la resolución necesaria para capturar cambios faciales sutiles.11 El framework DEGAS (Detailed Expressions on Gaussian Avatars) aborda este problema introduciendo un espacio latente de expresiones entrenado exclusivamente sobre imágenes de retratos 2D.11 Al inyectar estas señales en un Autoencoder Variacional Condicional (CVAE), el sistema genera mapas de gaussianas en un diseño UV que responden de manera dinámica a las señales de conducción facial.5
+La integración de DEGAS permite que el avatar digital realice una transición fluida entre expresiones complejas como sonreír, reír o mostrar sorpresa con una fidelidad emocional extrema durante la transmisión en vivo.2 Este nivel de detalle es esencial para aplicaciones de telemedicina, agentes de servicio al cliente y creación de contenido, donde la empatía visual es un factor crítico de éxito.13
+Simulación Física de Cabello y Ropa mediante Taichi Lang
+El realismo total en un intercambio de personajes en 360° no puede lograrse si elementos como el cabello y la ropa permanecen estáticos o se comportan como masas sólidas. La arquitectura propuesta integra PhysHead para la reconstrucción y simulación de cabello dinámico basado en hebras (strand-aligned).2 A diferencia de los métodos que tratan el cabello como un bloque, PhysHead ancla las gaussianas a segmentos de hebras físicas que reaccionan a la gravedad, el viento y las colisiones con el cuerpo del avatar.2
+Implementación con Taichi Lang
+La ejecución de estas simulaciones físicas intensivas se realiza mediante Taichi Lang, un lenguaje diseñado para computación paralela de alto rendimiento integrado en Python.16 Taichi traduce el código Python en kernels de máquina optimizados para GPU (Vulkan, CUDA o Metal) en tiempo de ejecución, lo que permite implementar simuladores complejos como el Método de Punto Material (MPM) o la Dinámica Basada en Posiciones (PBD) con una latencia mínima.17
+Para la vestimenta, el uso de XRTailor proporciona un motor de simulación acelerado por GPU que soporta colisiones automáticas con mallas SMPL-X.20 Su modo Swift es vital para la optimización en vivo, ya que simplifica las propiedades mecánicas de la tela para mantener la carga computacional dentro de los límites necesarios para una transmisión fluida (sub-33ms por frame).20
+
+Componente Físico
+Herramienta
+Técnica de Simulación
+Beneficio en Live
+Cabello
+PhysHead + Taichi
+Strand-based (Hebras)
+Movimiento fluido y colisiones naturales 2
+Ropa
+XRTailor
+PBD (Position-Based Dynamics)
+Arrugas dinámicas y vestimenta reactiva 20
+Colisiones
+Taichi Kernels
+AABB (Axis-Aligned Bounding Box)
+Respuesta física inmediata a gestos 19
+
+Orquestación del Sistema: Tauri v2, Mojo y FastAPI
+La complejidad de integrar múltiples modelos de IA, motores de física y una interfaz de usuario fluida requiere una orquestación sofisticada. Tauri v2 actúa como el "caparazón" o host de la aplicación, proporcionando una interfaz de escritorio ligera basada en tecnologías web (Vue 3 + Vite) mientras delega el procesamiento pesado a procesos secundarios o "sidecars" escritos en Rust, Python y Mojo.2
+Mojo🔥: El Puente hacia el Rendimiento Extremo
+Mojo se presenta como una pieza fundamental para escribir kernels de simulación y renderizado que requieren velocidades de ejecución cercanas al metal.2 Al estar basado en MLIR (Multi-Level Intermediate Representation), Mojo permite una metaprogramación potente y un control preciso sobre el hardware (CPUs, GPUs y aceleradores IA) sin abandonar la familiaridad de la sintaxis de Python.23 En este proyecto, Mojo es el responsable de ejecutar la rasterización personalizada de gaussianas y la integración de las transformaciones de malla de forma 35,000 veces más rápida que el código Python equivalente.2
+Comunicación de Copia Cero con Geyser y Rust
+Un cuello de botella crítico en aplicaciones de video en tiempo real es la transferencia de frames entre el backend de renderizado y el frontend de visualización. Tradicionalmente, esto implica copiar datos desde la GPU a la RAM del sistema (CPU) y viceversa, introduciendo latencias inaceptables.25 Para resolver esto, la arquitectura utiliza Geyser, una biblioteca de Rust diseñada para el intercambio de texturas GPU de copia cero (zero-copy).26
+Geyser abstrae los mecanismos de interoperabilidad específicos de la plataforma —como los manejadores (HANDLE) de Vulkan en Windows, descriptores de archivo (FD) en Linux e IOSurfaces en macOS— para permitir que un proceso comparta un recurso de memoria de video directamente con otro.26 Esto garantiza que el frame renderizado por Mojo/Python aparezca instantáneamente en el WebView de Tauri sin una sola transferencia de datos a través de la CPU.2
+
+Plataforma
+Mecanismo de Interop GPU
+Biblioteca Utilizada
+Windows
+Vulkan HANDLE-based external memory
+Geyser / Spout2 2
+Linux
+Vulkan FD-based (File Descriptor)
+Geyser 26
+macOS
+Metal IOSurface-backed textures
+Geyser / Syphon 26
+
+Persistencia de Identidad Mediante LiveAvatar y AAS
+En transmisiones en vivo que superan la hora de duración, los sistemas de video autoregresivos suelen sufrir de "deriva de identidad" (identity drift), donde el avatar comienza a desdibujarse o a perder sus rasgos originales debido a la acumulación de errores frame tras frame.3 LiveAvatar introduce la estrategia de Sumidero de Atención Adaptativo (AAS) para mitigar este efecto.3
+El mecanismo AAS reemplaza la referencia inicial con un frame generado que actúa como "sumidero", eliminando los factores persistentes que empujan la generación hacia distribuciones poco realistas.3 Junto con técnicas como Rolling RoPE (Rotary Positional Embeddings) y la inyección de ruido en la caché KV (History Corrupt), LiveAvatar permite mantener la estabilidad visual y la persistencia de la identidad durante más de 10,000 segundos de transmisión continua sin degradación perceptible.3
+Audio y Voz: RVC v2 y Sincronización Emocional
+El intercambio de personajes no está completo sin una transformación de voz que coincida con la nueva identidad visual. RVC v2 (Retrieval-based Voice Conversion) se integra en la capa de audio para proporcionar una conversión de voz de baja latencia ( ms).2 Este modelo no solo clona el timbre, sino que preserva la intención emocional y la entonación del hablante original.
+La sincronización labial se logra acoplando la salida de audio con modelos de Audio-to-BlendShapes que alimentan directamente los parámetros de DEGAS y SplattingAvatar.2 Esto asegura que los movimientos de la boca y las micro-expresiones faciales estén perfectamente alineados con el discurso en vivo, eliminando el "valle inquietante" (uncanny valley) común en avatares digitales.13
+Propuesta de Organización de Proyecto y Prompt para IA
+A continuación, se presenta el prompt detallado solicitado para llevar a cabo la organización de carpetas y la preparación del proyecto de human-swap en tiempo real.
+Prompt Maestro para la IA de Desarrollo
+"Necesito que actúes como un Arquitecto de Software experto en gráficos por computadora, Rust y el ecosistema de IA Modular (Mojo). Tu tarea es organizar la estructura de un proyecto de intercambio de humanos en tiempo real (Human-Swap Live) utilizando el siguiente stack: Tauri v2 (Vue 3 + Vite + Pinia), FastAPI, Mojo🔥, Geyser (Rust), gsplat, SplattingAvatar, DEGAS, PhysHead, Taichi Lang, XRTailor, RVC v2 y LiveAvatar (AAS Strategy).
+El objetivo es una aplicación de escritorio que capture video de cámara en vivo, procese el swap del personaje y lo renderice mediante Gaussian Splatting en una ventana de Tauri con latencia mínima (<100ms totales).
+Debes generar:
+Estructura de Carpetas: Una organización jerárquica que separe claramente la interfaz de usuario, la lógica de orquestación en Rust/Python y los kernels de alto rendimiento en Mojo.
+README.md Exhaustivo: Incluyendo la descripción técnica de cada componente, instrucciones de instalación para entornos híbridos (Conda + Modular Magic) y un diagrama de flujo de datos (Camera -> Preprocess -> Render Engine -> GPU Interop -> Tauri UI).
+Listado de Pendientes (Roadmap): Un backlog detallado dividido en hitos técnicos, empezando por la capa de cámara y captura de video.
+Archivo CONTEXT.md: Un documento de contexto para que cualquier IA asistente (como Claude Code o GitHub Copilot) entienda las reglas de desarrollo punto por punto, las dependencias críticas y los mecanismos de comunicación zero-copy entre los sidecars.
+Restricciones Técnicas:
+Utiliza el patrón de Sidecar de Tauri para ejecutar el servidor FastAPI y los kernels de Mojo.
+Implementa el intercambio de texturas mediante Geyser para evitar copias entre CPU y GPU.
+Asegura que la física (Taichi) y el renderizado (gsplat) corran en hilos de GPU concurrentes pero sincronizados."
+Organización de Carpetas del Proyecto
+/human-swap-live
+├── /assets # Archivos estáticos y modelos pre-entrenados
+│ ├── /models #.ply (3DGS),.pth (RVC),.params (SMPL-X)
+│ ├── /shaders # Shaders personalizados de Vulkan/Metal
+│ └── /textures # Mapas UV y HDRIs para relighting
+├── /core # Núcleo de Cómputo e IA
+│ ├── /engine # Implementación en Mojo🔥
+│ │ ├── /kernels # gsplat_mojo, rasterization logic
+│ │ ├── init.mojo
+│ │ └── main.mojo # Entrada del motor de renderizado
+│ ├── /physics # Simulaciones en Taichi Lang
+│ │ ├── hair_sim.py # PhysHead implementation
+│ │ └── cloth_sim.py # XRTailor swift mode
+│ └── /api # Orquestador FastAPI (Python)
+│ ├── main.py # Endpoint de control y señalización
+│ ├── /routes # Endpoints de avatar, cámara, audio
+│ └── /services # Lógica de RVC v2 y LiveAvatar
+├── /src # Frontend (Vue 3 + Vite + Pinia)
+│ ├── /components # Visor de video, controles de personaje
+│ ├── /composables # Lógica de captura de cámara (Tauri API)
+│ ├── /store # Pinia states para parámetros del avatar
+│ └── main.ts
+├── /src-tauri # Capa Nativa (Rust)
+│ ├── /src
+│ │ ├── main.rs # Gestión de sidecars y ventanas
+│ │ └── geyser_interop.rs # Implementación de Zero-copy sharing
+│ ├── /binaries # Compilados de Mojo/Python (sidecars)
+│ ├── /capabilities # Permisos de Tauri v2
+│ ├── Cargo.toml
+│ └── tauri.conf.json
+├── CONTEXT.md # Contexto técnico para la IA
+├── README.md # Documentación del proyecto
+├── pyproject.toml # Gestión de dependencias Python/Mojo
+└── vite.config.ts # Configuración de compilación frontend
+README.md Estructurado
+Human-Swap Live Engine: Digital Human Sovereign Architecture
+Este proyecto implementa una arquitectura de vanguardia para el intercambio de personajes humanos en tiempo real, utilizando 3D Gaussian Splatting (3DGS) como motor de renderizado y una infraestructura de baja latencia basada en Tauri v2 y Mojo.
+🛠 Arquitectura Técnica
+La aplicación opera bajo un modelo de Soberanía Digital Local, ejecutando todos los modelos de inferencia en el hardware del usuario para garantizar la privacidad y eliminar la latencia de red.
+Componentes Críticos
+Render Engine: Implementación optimizada de gsplat en Mojo🔥 para maximizar el rendimiento de la GPU mediante MLIR.2
+Animación y Rigging: SplattingAvatar y GaussianAvatar vinculados a mallas SMPL-X para un control anatómico preciso.8
+Fidelidad Facial: DEGAS para la síntesis de micro-expresiones mediante espacios latentes de retratos 2D.11
+Simulación Física: PhysHead y XRTailor ejecutados sobre Taichi Lang para cabello y ropa reactiva.2
+Persistencia de Identidad: Estrategia AAS (Adaptive Attention Sink) de LiveAvatar para sesiones de streaming de larga duración.3
+Capa de Interoperabilidad: Geyser (Rust) facilita el intercambio de texturas GPU de copia cero entre el backend y la UI.26
+🚦 Requisitos de Instalación
+NVIDIA GPU: Mínimo 8GB VRAM (Recomendado 16GB para simulaciones completas).
+Entorno Mojo: Instalar Modular Magic y configurar el SDK de Mojo.
+Rust: Instalación de rustup y el target correspondiente a su sistema.
+Python: Conda o Venv con CUDA 12.1 y PyTorch 2.x.
+🚀 Inicio Rápido
+
+Bash
+
+
+# Instalar dependencias del frontend
+pnpm install
+
+# Instalar dependencias del backend (FastAPI/Taichi)
+pip install -r core/api/requirements.txt
+
+# Compilar los sidecars de Mojo
+mojo build core/engine/main.mojo -o src-tauri/binaries/render-engine
+
+# Iniciar en modo desarrollo
+pnpm tauri dev
+
+
+Listado de Pendientes Detallado (Milestones)
+El desarrollo se divide en cuatro fases críticas, priorizando la estabilidad de la entrada de video antes de proceder con el renderizado avanzado.
+Fase 1: Capa de Captura y Visión (Cámara)
+[ ] Configuración de Acceso a Hardware: Implementar la captura de cámara nativa mediante el plugin tauri-plugin-shell y opencv-python en el sidecar.
+[ ] Pipeline de Preprocesamiento: Integrar segmentación de fondo (Background Matting) en tiempo real.
+[ ] Estimación de Pose (SMPL-X): Implementar la extracción de joints y parámetros faciales desde el stream de video utilizando Mediapipe o ROMP.
+Fase 2: Motor de Renderizado y Rigging
+[ ] Portabilidad de gsplat a Mojo: Migrar los kernels de rasterización a Mojo para optimizar el throughput de la GPU.
+[ ] Integración de SplattingAvatar: Implementar el mapeo de gaussianas a la malla SMPL-X mediante coordenadas baricéntricas.
+[ ] Sistema de Expresiones DEGAS: Cargar y vincular el espacio latente de expresiones faciales detalladas.
+Fase 3: Física e Interoperabilidad GPU
+[ ] Puente Geyser Zero-Copy: Configurar el intercambio de handles de textura entre el proceso de Mojo y el WebView de Tauri.
+[ ] Simulador Taichi: Implementar la simulación de PhysHead para el movimiento dinámico del cabello.
+[ ] Swift Cloth Mode: Configurar XRTailor para la simulación de ropa integrada con el movimiento del cuerpo.
+Fase 4: Identidad y Post-procesamiento
+[ ] Implementación de LiveAvatar AAS: Configurar el sumidero de atención para evitar la degradación de la identidad durante el live.
+[ ] Pipeline de Audio RVC v2: Integrar el cambio de voz en tiempo real con sincronización labial (Audio2BS).
+[ ] Optimización de Memoria: Aplicar cuantización FP8 y pruning de gaussianas para asegurar estabilidad en GPUs de 8GB.
+Archivo de Contexto para la IA (CONTEXT.md)
+Este documento sirve como guía de referencia rápida para el desarrollo asistido por IA, asegurando que se respeten los contratos técnicos entre lenguajes.
+CONTEXTO DEL PROYECTO: HUMAN-SWAP REAL-TIME
+1. Reglas de Comunicación
+Zero-Copy Priority: No se permite el paso de frames de video a través de JSON o Base64. Toda transferencia de imagen entre el motor de renderizado (Mojo) y la UI (Tauri) DEBE realizarse mediante Geyser compartiendo el HANDLE o FD de la textura en la GPU.26
+Sidecar Management: El servidor FastAPI y el render-engine de Mojo se ejecutan como procesos independientes gestionados por src-tauri/src/main.rs. La comunicación de control es vía HTTP/Localhost.
+2. Especificaciones de Renderizado
+Motor: 3DGS con rasterización basada en teselas.
+Optimización: Usar gsplat con absgrad para una densificación más rápida.
+Rigging: Las gaussianas están vinculadas a la malla SMPL-X. Si la malla se mueve, las gaussianas deben rotar y trasladarse siguiendo el álgebra de SplattingAvatar.8
+3. Especificaciones de Física
+Taichi Lang: Los kernels de física deben ser pre-compilados (AOT) siempre que sea posible para evitar picos de CPU durante el live.
+XRTailor: Solo usar Swift Mode para evitar latencias superiores a 15ms en la simulación de ropa.20
+4. Persistencia de Identidad
+AAS Strategy: El sistema debe monitorear el drift de color. Si el error cuadrático medio (MSE) respecto al frame de referencia inicial supera un umbral, se debe forzar una actualización del sumidero de atención siguiendo la estrategia de LiveAvatar.3
+5. Voz y Audio
+RVC v2: La inferencia de audio debe realizarse en un proceso separado para no bloquear el hilo de renderizado de video.
+Lip-Sync: La salida del modelo RVC debe disparar los blendshapes faciales en el siguiente frame de renderizado para mantener la coherencia audiovisual.
+Análisis de la Integración para un Swap Optimizado
+El éxito de un intercambio de identidad en tiempo real radica en la gestión eficiente de la latencia en cada eslabón de la cadena de procesamiento. La arquitectura propuesta aborda esto mediante la especialización de cada lenguaje en su área de mayor fortaleza:
+Captura y UI (Tauri/Vue): La captura de cámara se realiza de forma asíncrona. Tauri v2 permite que el WebView sea puramente una capa de visualización y control, liberando recursos para el procesamiento pesado.2
+Orquestación (FastAPI/Python): Python actúa como el pegamento que une los modelos de IA (DEGAS, RVC, SMPL-X Tracking). FastAPI permite una comunicación fluida con la UI para ajustar parámetros del avatar (ej. cambiar de personaje) en milisegundos.31
+Cómputo de Gráficos (Mojo/gsplat): El uso de Mojo garantiza que la rasterización de las gaussianas no sea el cuello de botella. Al aprovechar la paralelización masiva y las optimizaciones de MLIR, se asegura un frame rate constante de 60+ FPS incluso con simulaciones físicas activas.2
+Simulación de Física (Taichi): Al ejecutar la física del cabello y la ropa directamente en la GPU a través de Taichi, el sistema evita la latencia de transferencia de bus PCIe, permitiendo que el cuerpo del avatar y sus accesorios se muevan al unísono.17
+Esta estructura modular permite, además, escalar el sistema para soportar múltiples personajes o entornos de iluminación complejos sin necesidad de reescribir el núcleo de la aplicación, posicionándola como una solución robusta para la próxima generación de humanos digitales interactivos.
+Obras citadas
+The Live Avatar Landscape: APIs, Transport and Subjective Evaluation of 10 Leading Providers | by Gustavo Garcia | Medium, fecha de acceso: mayo 9, 2026, https://medium.com/@ggarciabernardo/the-live-avatar-landscape-apis-transport-and-subjective-evaluation-of-10-leading-providers-5b5b6e8a54dc
+info.txt
+Live Avatar Project Page, fecha de acceso: mayo 9, 2026, https://liveavatar.github.io/
+Gaussian splatting: a complete student guide to 3D capture in 2026 - Medium, fecha de acceso: mayo 9, 2026, https://medium.com/@Jamesroha/gaussian-splatting-a-complete-student-guide-to-3d-capture-in-2026-1195a6265870
+DEGAS: Detailed Expressions on Full-Body Gaussian Avatars - arXiv, fecha de acceso: mayo 9, 2026, https://arxiv.org/html/2408.10588v1
+Real-Time GPU-Accelerated Gaussian Splatting with NVIDIA DesignWorks Sample vk_gaussian_splatting, fecha de acceso: mayo 9, 2026, https://developer.nvidia.com/blog/real-time-gpu-accelerated-gaussian-splatting-with-nvidia-designworks-sample-vk_gaussian_splatting/
+gsplat documentation, fecha de acceso: mayo 9, 2026, https://docs.gsplat.studio/
+arXiv:2403.05087v1 [cs.GR] 8 Mar 2024 - Mingming Fan, fecha de acceso: mayo 9, 2026, https://www.mingmingfan.com/papers/CVPR24-SplattingAvatar.pdf
+GSAC: Leveraging Gaussian Splatting for Photorealistic Avatar Creation with Unity Integration - NSF Public Access Repository, fecha de acceso: mayo 9, 2026, https://par.nsf.gov/servlets/purl/10613606
+SplattingAvatar: Realistic Real-Time Human Avatars with Mesh-Embedded Gaussian Splatting - Zhijing Shao, fecha de acceso: mayo 9, 2026, https://initialneil.github.io/SplattingAvatar
+DEGAS: Detailed Expressions on Full-Body Gaussian Avatars - arXiv, fecha de acceso: mayo 9, 2026, https://arxiv.org/html/2408.10588v2
+DEGAS: Detailed Expressions on Full-Body Gaussian Avatars - Zhijing Shao, fecha de acceso: mayo 9, 2026, https://initialneil.github.io/DEGAS.html
+HeyGen LiveAvatar Implementation Guide for Real-Time Avatars - TrueFan AI, fecha de acceso: mayo 9, 2026, https://www.truefan.ai/blogs/heygen-liveavatar-implementation-guide
+AI-Driven 3D Digital Human - DREAMS, fecha de acceso: mayo 9, 2026, https://dreamscrf.hkust-gz.edu.cn/2025/01/06/ai-driven-3d-digital-human-technology-the-real-time-animation-solution-of-degas/
+fecha de acceso: diciembre 31, 1969, https://is.mpg.de/ps/projects/human-hair-reconstruction-with-strand-aligned-3d-gaussians
+Get started with Taichi Lang - ROCm Documentation, fecha de acceso: mayo 9, 2026, https://rocm.docs.amd.com/projects/taichi/en/docs-25.11/examples/taichi-get-started.html
+Taichi Lang: High-performance Parallel Programming in Python, fecha de acceso: mayo 9, 2026, https://www.taichi-lang.org/
+Conduct Physical Simulation | Taichi Docs, fecha de acceso: mayo 9, 2026, https://docs.taichi-lang.org/docs/master/cloth_simulation
+Real-Time Cloth Simulation in Extended Reality: Comparative Study Between Unity Cloth Model and Position-Based Dynamics Model with GPU - MDPI, fecha de acceso: mayo 9, 2026, https://www.mdpi.com/2076-3417/15/12/6611
+openxrlab/xrtailor: OpenXRLab GPU Cloth Simulation Engine - GitHub, fecha de acceso: mayo 9, 2026, https://github.com/openxrlab/xrtailor
+dieharders/example-tauri-v2-python-server-sidecar - GitHub, fecha de acceso: mayo 9, 2026, https://github.com/dieharders/example-tauri-v2-python-server-sidecar
+Tauri v2 + Vue 3 (:zap: Vite) + FastAPI (:rocket:) | Desktop app template with Python sidecar backend. - GitHub, fecha de acceso: mayo 9, 2026, https://github.com/AlanSynn/vue-tauri-fastapi-sidecar-template
+Mojo FAQ - Modular Documentation, fecha de acceso: mayo 9, 2026, https://docs.modular.com/mojo/faq/
+Mojo may be the biggest programming language advance in decades - Fast.ai, fecha de acceso: mayo 9, 2026, https://www.fast.ai/posts/2023-05-03-mojo-launch.html
+Zero-Copy Pages in Rust: Or How I Learned To Stop Worrying And Love Lifetimes, fecha de acceso: mayo 9, 2026, https://redixhumayun.github.io/databases/2026/04/14/zero-copy-pages-in-rust.html
+GitHub - compiling-org/Geyser: Geyser is a high-performance Rust ..., fecha de acceso: mayo 9, 2026, https://github.com/compiling-org/Geyser
+Geyser: Seamless Inter-Application Graphics & Texture Sharing for Rust : r/vjing - Reddit, fecha de acceso: mayo 9, 2026, https://www.reddit.com/r/vjing/comments/1odu6uw/geyser_seamless_interapplication_graphics_texture/
+GitHub - compiling-org/Geyser: Geyser is a high-performance Rust library designed for zero-copy GPU texture sharing across various graphics APIs, including Vulkan, Metal, and eventually WebGPU. - Reddit, fecha de acceso: mayo 9, 2026, https://www.reddit.com/r/rust/comments/1oedc8n/github_compilingorggeyser_geyser_is_a/
+Live Avatar: Streaming Real-time Audio-Driven Avatar Generation with Infinite Length - Emergent Mind, fecha de acceso: mayo 9, 2026, https://www.emergentmind.com/papers/2512.04677
+DEGAS: Detailed Expressions on Full-Body Gaussian Avatars - ResearchGate, fecha de acceso: mayo 9, 2026, https://www.researchgate.net/publication/394943789_DEGAS_Detailed_Expressions_on_Full-Body_Gaussian_Avatars
+FastAPI Best Practices - Auth0, fecha de acceso: mayo 9, 2026, https://auth0.com/blog/fastapi-best-practices/

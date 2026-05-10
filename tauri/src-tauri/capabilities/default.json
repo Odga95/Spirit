@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Spirit default capabilities",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "shell:allow-open",
+    "shell:allow-execute"
+  ]
+}

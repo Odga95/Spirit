@@ -1,0 +1,10 @@
+# Spirit — Python Backend Dependencies
+# Fase: Camera Only (estructura base)
+
+# ── Web Framework ──
+fastapi
+uvicorn
+
+# ── Utilidades ──
+pydantic
+python-dotenv

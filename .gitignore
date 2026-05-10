@@ -1,0 +1,49 @@
+# ═══════════════════════════════════════════════
+# Spirit — .gitignore
+# ═══════════════════════════════════════════════
+
+# ── Node ──
+node_modules/
+dist/
+.vite/
+
+# ── Python ──
+py/venv/
+py/**/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+py/venv/.requirements_installed
+
+# ── Rust / Tauri ──
+tauri/src-tauri/target/
+tauri/src-tauri/gen/
+tauri/node_modules
+tauri/src-tauri/target/**
+tauri/node_modules/**
+
+# ── Logs ──
+logs/*.log
+
+# ── Modelos (pesados) ──
+py/models/smplx/
+py/models/rvc/
+py/models/checkpoints/
+!py/models/.gitkeep
+
+# ── IDE ──
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Env ──
+.env
+.env.local
+.env.*.local
